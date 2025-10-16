@@ -17,6 +17,7 @@
 @optional
 - (void)recordTool:(LVRecordTool *)recordTool didstartRecoring:(int)no;
 - (void)recordToolDidFinishPlay:(LVRecordTool *)recordTool;
+- (void)recordTool:(LVRecordTool *)recordTool didUpdateVolumeLevel:(float)volumeLevel;
 @end
 
 @interface LVRecordTool : NSObject
@@ -47,5 +48,8 @@
 
 /** 更新图片的代理 */
 @property (nonatomic, assign) id<LVRecordToolDelegate> delegate;
+
+/** 当前录音的平均音量 */
+@property (nonatomic, assign) float currentAverageVolume;
 
 @end
