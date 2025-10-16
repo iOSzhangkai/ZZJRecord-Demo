@@ -12,8 +12,6 @@
 
 @interface LVRecordTool () <AVAudioRecorderDelegate,AVAudioPlayerDelegate>
 
-
-
 /** 录音文件地址 */
 @property (nonatomic, strong) NSURL *recordFileUrl;
 
@@ -21,6 +19,9 @@
 @property (nonatomic, strong) NSTimer *timer;
 
 @property (nonatomic, strong) AVAudioSession *session;
+
+/** 音量级别数组，用于计算平均音量 */
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *volumeLevels;
 
 @end
 
@@ -30,6 +31,10 @@
     // 录音时停止播放 删除曾经生成的文件
     [self stopPlaying];
     [self destructionRecordingFile];
+    
+    // 初始化音量级别数组
+    self.volumeLevels = [NSMutableArray array];
+    self.currentAverageVolume = 0.0;
     
     // 真机环境下需要的代码
     AVAudioSession *session = [AVAudioSession sharedInstance];
@@ -44,8 +49,9 @@
     self.session = session;
     
     [self.recorder record];
-
-
+    
+    // 启动定时器来更新音量
+    self.timer = [NSTimer scheduledTimerWithTimeInterval:0.1 target:self selector:@selector(updateImage) userInfo:nil repeats:YES];
 }
 
 - (void)updateImage {
@@ -53,6 +59,10 @@
     [self.recorder updateMeters];
     double lowPassResults = pow(10, (0.05 * [self.recorder peakPowerForChannel:0]));
     float result  = 10 * (float)lowPassResults;
+    
+    // 记录音量级别用于计算平均音量
+    [self.volumeLevels addObject:@(result)];
+    
     //NSLog(@"%f", result);
     int no = 0;
     if (result > 0 && result <= 1.3) {
@@ -74,12 +84,25 @@
     if ([self.delegate respondsToSelector:@selector(recordTool:didstartRecoring:)]) {
         [self.delegate recordTool:self didstartRecoring: no];
     }
+    
+    if ([self.delegate respondsToSelector:@selector(recordTool:didUpdateVolumeLevel:)]) {
+        [self.delegate recordTool:self didUpdateVolumeLevel:result];
+    }
 }
 
 - (void)stopRecording {
     if ([self.recorder isRecording]) {
         [self.recorder stop];
         [self.timer invalidate];
+        
+        // 计算平均音量
+        if (self.volumeLevels.count > 0) {
+            float totalVolume = 0.0;
+            for (NSNumber *volume in self.volumeLevels) {
+                totalVolume += [volume floatValue];
+            }
+            self.currentAverageVolume = totalVolume / self.volumeLevels.count;
+        }
     }
 }
 
